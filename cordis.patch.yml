@@ -1,0 +1,13 @@
+# dsh-design-console bundle patch: mount the design console host half.
+# The host half owns the `/design-console` prefix route (JSON API + download);
+# the Client half renders the sidebar panel row and the `main` panel page.
+# First activation imports the configured seed paths into the local library
+# once, then never re-imports automatically. Uninstall through the plugin page.
+- insert:
+    - id: design-console
+      name: dsh-design-console
+      config:
+        # 首波来源：本包 designs/ 下的 85 份 DESIGN.md（awesome-design-md 合并语料 + DeepSeek Harness 自身）
+        # 相对路径按插件包根目录解析，安装到任何位置都有效
+        seedPaths:
+          - "./designs"

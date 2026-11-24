@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" role="img" aria-label="Design console">
+  <defs>
+    <linearGradient id="dc-swatch-gradient" x1="5" y1="6" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4176E6"/>
+      <stop offset="1" stop-color="#7AAAFF"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#dc-swatch-gradient)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4.5" y="4.5" width="17.5" height="17.5" rx="5"/>
+    <path d="M12.5 31.25h14.25a4.5 4.5 0 0 0 4.5-4.5V12.5"/>
+    <circle cx="13.25" cy="13.25" r="2.6" fill="url(#dc-swatch-gradient)" stroke="none"/>
+  </g>
+</svg>

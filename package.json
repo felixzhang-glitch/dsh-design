@@ -1,0 +1,61 @@
+{
+  "name": "dsh-design-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Design inside DeepSeek Harness: a local DESIGN.md library with token-driven previews, Chinese summaries, document reading, source editing, upload, download, one-click design citation via the design-ref skill, and 24-hour public share links. Entry below the Qoder Dashboard in the sidebar.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "design-md",
+    "design-system",
+    "library",
+    "preview"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/felixzhang-glitch/dsh-design.git"
+  },
+  "main": "./lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client/markdown.js",
+    "cordis.patch.yml",
+    "designs",
+    "locale",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "node": ">=22.5.0",
+    "dsh": ">=0.2.0-0 <0.3.0"
+  },
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check": "node --check lib/index.js && node --check lib/config.js && node --check lib/yaml.js && node --check lib/design.js && node --check lib/library.js && node --check lib/api.js && node --check lib/share.js && node --check lib/share-page.js && node scripts/build-client.mjs && node --check lib/client.js && node scripts/client-contract.mjs",
+    "test": "node --test test/*.test.mjs",
+    "corpus": "node scripts/corpus-check.mjs",
+    "smoke": "node scripts/render-smoke.mjs"
+  }
+}
