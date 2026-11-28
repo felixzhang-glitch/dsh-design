@@ -339,3 +339,18 @@ test("corpus design with dark theme renders both theme panes", async (t) => {
   assert.match(html, /data-sp-theme-pane="dark" hidden/);
   assert.match(html, /组件规格/);
 });
+
+test("share pages carry a phone-ready shell", async (t) => {
+  const { library } = await makeLibrary(t);
+  const detail = await library.getDesign("fixture");
+  const html = renderSharePage({
+    detail,
+    share: { designId: "fixture", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + SHARE_TTL_MS).toISOString() },
+  });
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
+  assert.match(html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(html, /@media \(max-width:640px\)/);
+  assert.match(html, /\.sp-tab\{flex:1 1 0/);
+  assert.match(html, /env\(safe-area-inset-bottom,0px\)/);
+  assert.match(html, /\.dc-demoGallery\{grid-template-columns:repeat\(auto-fill,minmax\(120px,1fr\)\)\}/);
+});

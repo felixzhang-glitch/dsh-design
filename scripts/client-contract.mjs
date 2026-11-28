@@ -126,6 +126,10 @@ if (css.includes(".dc-demoHero")) fail("dead sample-page CSS remains");
 if (!css.includes(".dc-seg{display:inline-flex;flex:none")) fail("segmented control can still shrink");
 if (!css.includes("overflow-x:hidden")) fail("detail body lacks a horizontal overflow guard");
 if (!css.includes("width:100%;max-width:100%")) fail("demo canvas lacks a width guard");
+for (const needle of ["@media (max-width:768px)", ".dc-root.is-detailOpen .dc-side", ".dc-backBtn", "env(safe-area-inset-bottom"]) {
+  if (!css.includes(needle)) fail(`responsive CSS is missing ${needle}`);
+}
+if (!source.includes("NARROW_QUERY")) fail("phone breakpoint is not wired into the client");
 
 if (source.includes("@deepseek-ai/dsh-client-ui-primitives")) fail("bundle imports a Harness Client package");
 if (row.options.label() !== "design-console.menu") fail(`sidebar label resolved to ${row.options.label()}`);

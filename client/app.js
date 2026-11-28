@@ -13,6 +13,8 @@ const NS = "design-console";
 const PANEL_KEY = "design-console";
 const API_BASE = "/design-console/api/";
 const MAX_FILE_BYTES = 512 * 1024;
+/** Below this viewport width the console becomes a one-pane list/detail flow. */
+const NARROW_QUERY = "(max-width: 768px)";
 
 const h = React.createElement;
 
@@ -121,6 +123,7 @@ const zh = {
   unshared: "已取消分享，链接立即失效",
   listShared: "分享链接生效中",
   close: "关闭",
+  back: "返回列表",
   langZh: "中",
   langEn: "EN",
 };
@@ -230,6 +233,7 @@ const en = {
   unshared: "Share revoked — the link stops working now",
   listShared: "Share link active",
   close: "Close",
+  back: "All designs",
   langZh: "中",
   langEn: "EN",
 };
@@ -307,6 +311,41 @@ function dcSourceLabel(design, t) {
   return t("sourceManual");
 }
 
+function dcMatchNarrow() {
+  if (typeof window === "undefined") return false;
+  if (typeof window.matchMedia === "function") {
+    try {
+      return window.matchMedia(NARROW_QUERY).matches;
+    } catch {
+      // fall through to the width check
+    }
+  }
+  return typeof window.innerWidth === "number" && window.innerWidth > 0 && window.innerWidth <= 768;
+}
+
+/** Phone-width viewport state; drives the list/detail flow and nothing visual. */
+function dcUseNarrow() {
+  const [narrow, setNarrow] = useState(() => dcMatchNarrow());
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
+    let query = null;
+    try {
+      query = window.matchMedia(NARROW_QUERY);
+    } catch {
+      return undefined;
+    }
+    const onChange = (event) => setNarrow(event !== null && typeof event === "object" && typeof event.matches === "boolean" ? event.matches : query.matches);
+    setNarrow(query.matches);
+    if (typeof query.addEventListener === "function") query.addEventListener("change", onChange);
+    else if (typeof query.addListener === "function") query.addListener(onChange);
+    return () => {
+      if (typeof query.removeEventListener === "function") query.removeEventListener("change", onChange);
+      else if (typeof query.removeListener === "function") query.removeListener(onChange);
+    };
+  }, []);
+  return narrow;
+}
+
 
 
 /* --------------------------------------------------------------------- ui */
@@ -364,6 +403,24 @@ function DcShareIcon() {
   );
 }
 
+function DcBackIcon() {
+  return h(
+    "svg",
+    {
+      width: 12,
+      height: 12,
+      viewBox: "0 0 12 12",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.3,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": "true",
+    },
+    h("path", { d: "M7.4 2.4L3.8 6l3.6 3.6" }),
+  );
+}
+
 function DcEmpty({ title, text, path, children }) {
   return h(
     "div",
@@ -386,6 +443,8 @@ function DcSpinner({ t }) {
 /* --------------------------------------------------------------------- app */
 
 function App({ t }) {
+  const narrow = dcUseNarrow();
+  const [pane, setPane] = useState("list");
   const [listState, setListState] = useState({ loading: true, error: "", data: null });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -406,6 +465,7 @@ function App({ t }) {
   const replaceInput = useRef(null);
   const replaceTarget = useRef("");
   const sequence = useRef(0);
+  const bodyRef = useRef(null);
 
   const showToast = (text, error) => setToast({ text, error: error === true });
 
@@ -462,6 +522,12 @@ function App({ t }) {
     dcWriteLocal("dc:tab", tab);
   }, [tab]);
 
+  // Switching design, tab or pane starts the new content at its own top.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (body !== null && typeof body === "object") body.scrollTop = 0;
+  }, [selectedId, tab, pane]);
+
   useEffect(() => {
     if (toast === null) return undefined;
     const timer = setTimeout(() => setToast(null), 2800);
@@ -492,6 +558,13 @@ function App({ t }) {
   const active = designs.find((design) => design.id === selectedId) ?? null;
   const activeDetail = detail.data !== null && detail.id === selectedId ? detail.data : null;
   const dirty = activeDetail !== null && draft !== activeDetail.markdown;
+
+  // Phone layout: one pane at a time. The empty library and host errors still
+  // need the detail pane, which owns those states, so they force it open.
+  const forceDetail = narrow && !listState.loading && (designs.length === 0 || listState.error !== "");
+  const detailOpen = narrow && (pane === "detail" || forceDetail);
+  const canGoBack = detailOpen && pane === "detail" && designs.length > 0 && listState.error === "";
+  const rootClass = detailOpen ? "dc-root is-detailOpen" : "dc-root";
 
   const keyword = query.trim().toLowerCase();
   const filtered = designs
@@ -561,6 +634,7 @@ function App({ t }) {
     await bootstrapList(selected === "" ? selectedId : selected);
     if (selected !== "") {
       setSelectedId(selected);
+      setPane("detail");
       openDesign(selected);
     }
     if (failures.length > 0) showToast(failures[0], true);
@@ -621,6 +695,7 @@ function App({ t }) {
     try {
       await dcPost("delete", { id: design.id });
       await bootstrapList("");
+      setPane("list");
       showToast(t("deleted"));
     } catch (error) {
       showToast(error.message, true);
@@ -759,6 +834,12 @@ function App({ t }) {
     "components-dropped": t("warnComponents"),
   };
 
+  /** Selecting in the list opens the detail pane on phones. */
+  const selectDesign = (design) => {
+    setSelectedId(design.id);
+    if (narrow) setPane("detail");
+  };
+
   const renderList = () => {
     if (listState.loading && data === null) return h("div", { className: "dc-loading" }, h("span", { className: "dc-spinner" }), h("span", null, t("loading")));
     if (filtered.length === 0) {
@@ -770,7 +851,7 @@ function App({ t }) {
         { key: design.id, className: design.id === selectedId ? "dc-item is-on" : "dc-item" },
         h(
           "button",
-          { type: "button", className: "dc-itemMain", onClick: () => setSelectedId(design.id) },
+          { type: "button", className: "dc-itemMain", onClick: () => selectDesign(design) },
           h("span", { className: "dc-itemName" }, design.name),
           h("span", { className: "dc-itemSummary" }, (design.summaryZh || design.summary) === "" ? t("summaryEmpty") : (design.summaryZh || design.summary)),
           h(
@@ -876,6 +957,18 @@ function App({ t }) {
       h(
         "div",
         { className: "dc-detailHead" },
+        canGoBack
+          ? h(
+              "div",
+              { className: "dc-mobileBar" },
+              h(
+                "button",
+                { type: "button", className: "dc-backBtn", onClick: () => setPane("list") },
+                h(DcBackIcon, {}),
+                h("span", null, t("back")),
+              ),
+            )
+          : null,
         h(
           "div",
           { className: "dc-detailTitleRow" },
@@ -960,7 +1053,7 @@ function App({ t }) {
       ),
       h(
         "div",
-        { className: tab === "source" ? "dc-detailBody is-source" : "dc-detailBody" },
+        { ref: bodyRef, className: tab === "source" ? "dc-detailBody is-source" : "dc-detailBody" },
         tab === "source"
           ? renderSourceTab()
           : tab === "doc"
@@ -996,7 +1089,7 @@ function App({ t }) {
 
   return h(
     "div",
-    { className: "dc-root" },
+    { className: rootClass },
     h(
       "div",
       { className: "dc-top" },
@@ -1005,7 +1098,7 @@ function App({ t }) {
         { className: "dc-titleRow" },
         h(
           "div",
-          null,
+          { className: "dc-titleText" },
           h("h1", { className: "dc-h1" }, t("title")),
           h(
             "div",

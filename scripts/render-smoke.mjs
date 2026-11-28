@@ -338,6 +338,12 @@ function flatten(tree) {
   return { texts, types, nodes, text: texts.join(" ") };
 }
 
+/** The `.dc-root` class list, which carries the phone pane state. */
+function rootClass(tree) {
+  const node = findAll(tree, (entry) => String(entry.props?.className ?? "").split(" ").includes("dc-root"))[0];
+  return String(node?.props?.className ?? "");
+}
+
 function findAll(tree, predicate) {
   const found = [];
   walk(tree, (node) => {
@@ -545,6 +551,38 @@ if (process.env.DC_SMOKE_ALL === "1") {
     if (swept % 20 === 0) console.log(`      swept ${swept}/${total}`);
   }
   check(swept === total, `preview sweep rendered all designs (${swept}/${total})`);
+}
+
+/* ---------------------------------------------------------- phone layout */
+
+// Replay the console with a phone-width viewport: the list/detail flow must
+// take over, and the back button must return to the list.
+globalThis.window.matchMedia = (query) => ({
+  matches: true,
+  media: query,
+  addEventListener() {},
+  removeEventListener() {},
+});
+instances.clear();
+tree = await renderApp();
+flat = flatten(tree);
+check(!rootClass(tree).includes("is-detailOpen"), "phone opens on the design list");
+check(findAll(tree, (node) => node.props?.className === "dc-backBtn").length === 0, "no back button on the phone list");
+
+const phoneRow = findAll(tree, (node) => node.props?.className === "dc-itemMain")[0];
+check(phoneRow !== undefined, "phone list renders design rows");
+if (phoneRow !== undefined) {
+  phoneRow.props.onClick();
+  tree = await renderApp();
+  flat = flatten(tree);
+  check(rootClass(tree).includes("is-detailOpen"), "tapping a design opens the detail pane on a phone");
+  check(flat.text.includes("返回列表"), "the phone detail pane offers a back button");
+  const back = findAll(tree, (node) => node.props?.className === "dc-backBtn")[0];
+  if (back !== undefined) {
+    back.props.onClick();
+    tree = await renderApp();
+    check(!rootClass(tree).includes("is-detailOpen"), "the back button returns to the phone list");
+  }
 }
 
 console.log(`\nrequests: ${requested.length}`);
